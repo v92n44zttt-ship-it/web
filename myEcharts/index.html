@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>联邦后门攻击与防御实验</title>
+    <link rel="stylesheet" href="css/index.css" />
+  </head>
+  <body>
+    <!-- 头部的盒子 -->
+    <header>
+      <div class="header-nav">
+        <button type="button" class="header-nav-btn active" onclick="location.href='index.html'">后门攻击</button>
+        <button type="button" class="header-nav-btn" onclick="location.href='model_poison.html'">模型投毒</button>
+        <button type="button" class="header-nav-btn" onclick="location.href='data_poison.html'">数据投毒</button>
+      </div>
+      <h1>联邦后门攻击与防御实验</h1>
+      <div class="showTime"></div>
+      <script>
+        var t = null;
+        t = setTimeout(time, 1000); //開始运行
+        function time() {
+          clearTimeout(t); //清除定时器
+          dt = new Date();
+          var y = dt.getFullYear();
+          var mt = dt.getMonth() + 1;
+          var day = dt.getDate();
+          var h = dt.getHours(); //获取时
+          var m = dt.getMinutes(); //获取分
+          var s = dt.getSeconds(); //获取秒
+          document.querySelector(".showTime").innerHTML =
+            "当前时间：" +
+            y +
+            "年" +
+            mt +
+            "月" +
+            day +
+            "-" +
+            h +
+            "时" +
+            m +
+            "分" +
+            s +
+            "秒";
+          t = setTimeout(time, 1000); //设定定时器，循环运行
+        }
+      </script>
+    </header>
+
+    <!-- 页面主体部分 -->
+    <section class="mainbox">
+      <div class="column">
+        <div class="panel bar">
+          <h2>后门防御实验配置</h2>
+          <div class="chart experiment-config" data-experiment="true">
+            <form class="experiment-form" id="backdoorForm">
+              <div class="form-row two-cols">
+                <div class="field">
+                  <label>模型</label>
+                  <select name="model">
+                    <option value="resnet" selected>ResNet</option>
+                    <option value="vgg">VGG</option>
+                    <option value="cnn">CNN</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>数据集</label>
+                  <select name="dataset">
+                    <option value="cifar10" selected>CIFAR-10</option>
+                    <option value="fashion-mnist">Fashion-MNIST</option>
+                    <option value="power">电力设备图像</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-row two-cols">
+                <div class="field">
+                  <label>训练轮次</label>
+                  <input type="number" name="epochs" value="10" min="5" max="50" />
+                </div>
+                <div class="field">
+                  <label>批次大小</label>
+                  <select name="batch_size">
+                    <option value="32">32</option>
+                    <option value="64" selected>64</option>
+                    <option value="128">128</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-row">
+                <label>投毒比例 <span class="poison-value">10%</span></label>
+                <input id="poisonRate" type="range" name="poison_rate" min="0" max="1" step="0.1" value="0.1" />
+              </div>
+              <div class="form-row two-cols">
+                <div class="field">
+                  <label>客户端数量</label>
+                  <input type="number" name="num_clients" value="10" min="5" max="20" />
+                </div>
+                <div class="field">
+                  <label>恶意客户端</label>
+                  <input type="number" name="malicious_clients" value="2" min="1" max="5" />
+                </div>
+              </div>
+              <div class="form-row three-cols">
+                <div class="field field-large">
+                  <label>学习率</label>
+                  <select name="learning_rate">
+                    <option value="0.001" selected>0.001</option>
+                    <option value="0.01">0.01</option>
+                    <option value="0.0001">0.0001</option>
+                  </select>
+                </div>
+                <div class="field field-btn">
+                  <button type="button" class="btn-start">测试</button>
+                </div>
+                <div class="field field-btn">
+                  <button type="button" class="btn-stop" disabled>结束</button>
+                </div>
+              </div>
+            </form>
+          </div>
+          <div class="panel-footer"></div>
+        </div>
+        <div class="panel line">
+          <h2>实时训练曲线</h2>
+          <div class="chart">图表</div>
+          <div class="panel-footer"></div>
+        </div>
+        <div class="panel pie">
+          <h2>样本展示：干净 vs 扭曲后门</h2>
+          <div class="chart">图表</div>
+          <div class="panel-footer"></div>
+        </div>
+      </div>
+      <div class="column">
+        <!-- no模块制作 -->
+        <div class="no">
+          <div class="no-hd">
+            <ul>
+              <li>0.00</li>
+              <li>0.00</li>
+            </ul>
+          </div>
+          <div class="no-bd">
+            <ul>
+              <li>主任务精度</li>
+              <li>后门攻击成功率</li>
+            </ul>
+          </div>
+        </div>
+        <!-- 地图模块 -->
+        <div class="map">
+          <div class="map1"></div>
+          <div class="map2"></div>
+          <div class="map3"></div>
+          <div class="chart"></div>
+        </div>
+      </div>
+      <div class="column">
+        <div class="panel bar2">
+          <h2>扭曲后门攻击</h2>
+          <div class="chart">图表</div>
+          <div class="panel-footer"></div>
+        </div>
+        <div class="panel line2">
+          <h2>抗 STRIP 防御</h2>
+          <div class="chart">图表</div>
+          <div class="panel-footer"></div>
+        </div>
+        <div class="panel pie2">
+          <h2>抗剪枝防御</h2>
+          <div class="chart">图表</div>
+          <div class="panel-footer"></div>
+        </div>
+      </div>
+    </section>
+    <script src="js/flexible.js"></script>
+    <script src="js/echarts.min.js"></script>
+    <!-- 先引入jquery -->
+    <script src="js/jquery.js"></script>
+    <!-- 必须先引入china.js 这个文件 因为中国地图需要 -->
+    <script src="js/china.js"></script>
+    <script src="js/index.js"></script>
+    <script>
+      const currentPage = location.pathname.split('/').pop() || 'index.html';
+      document.querySelectorAll('.header-nav-btn').forEach((btn) => {
+        const targetPage = btn.getAttribute('onclick')?.match(/'([^']+)'/)?.[1] || btn.dataset.page;
+        btn.classList.toggle('active', targetPage === currentPage);
+      });
+    </script>
+  </body>
+</html>

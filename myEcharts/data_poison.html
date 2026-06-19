@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>数据投毒防御实验</title>
+    <link rel="stylesheet" href="css/index.css" />
+  </head>
+  <body>
+    <header>
+      <div class="header-nav header-nav-top-experiment">
+        <button type="button" class="header-nav-btn" data-page="index.html" onclick="location.href='index.html'">后门攻击</button>
+        <button type="button" class="header-nav-btn" data-page="model_poison.html" onclick="location.href='model_poison.html'">模型投毒</button>
+        <button type="button" class="header-nav-btn" data-page="data_poison.html" onclick="location.href='data_poison.html'">数据投毒</button>
+      </div>
+      <h1>数据投毒防御实验</h1>
+      <div class="showTime"></div>
+      <script>
+        var t = null;
+        t = setTimeout(time, 1000);
+        function time() {
+          clearTimeout(t);
+          var dt = new Date();
+          var y = dt.getFullYear();
+          var mt = dt.getMonth() + 1;
+          var day = dt.getDate();
+          var h = dt.getHours();
+          var m = dt.getMinutes();
+          var s = dt.getSeconds();
+          document.querySelector(".showTime").innerHTML =
+            "当前时间：" + y + "年" + mt + "月" + day + "-" + h + "时" + m + "分" + s + "秒";
+          t = setTimeout(time, 1000);
+        }
+      </script>
+    </header>
+
+    <section class="mainbox data-poison-page">
+      <div class="column">
+        <div class="panel bar data-config-panel">
+          <h2>实验参数配置</h2>
+          <div class="chart experiment-config" data-experiment="true">
+            <form class="experiment-form" id="dataPoisonForm">
+              <div class="form-row two-cols">
+                <div class="field">
+                  <label>数据场景</label>
+                  <select name="dataset">
+                    <option value="load" selected>电力负荷预测</option>
+                    <option value="image">电力巡检图像</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>时间窗口</label>
+                  <input type="number" name="window" value="168" min="24" max="720" />
+                </div>
+              </div>
+              <div class="form-row two-cols">
+                <div class="field">
+                  <label>检测点数</label>
+                  <input type="number" name="anomaly_count" value="30" min="5" max="80" />
+                </div>
+                <div class="field">
+                  <label>滑动步长</label>
+                  <input type="number" name="stride" value="1" min="1" max="24" />
+                </div>
+              </div>
+              <div class="form-row">
+                <label>投毒比例 <span class="poison-value" id="dataPoisonValue">3%</span></label>
+                <input id="dataPoisonRate" type="range" name="poison_rate" min="0" max="0.1" step="0.01" value="0.03" />
+              </div>
+              <div class="form-row two-cols">
+                <div class="field">
+                  <label>融合策略</label>
+                  <select name="fusion">
+                    <option value="weighted" selected>加权融合</option>
+                    <option value="softmax">Softmax 自适应</option>
+                    <option value="vote">最大投票</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>预测模型</label>
+                  <select name="model">
+                    <option value="lstm-xgb" selected>LSTM + XGBoost</option>
+                    <option value="lstm">LSTM</option>
+                    <option value="xgboost">XGBoost</option>
+                  </select>
+                </div>
+              </div>
+              <div class="module-actions">
+                <button type="button" class="btn-start" id="runPreprocess">预处理检测</button>
+                <button type="button" class="btn-start" id="runRepair">融合修复</button>
+              </div>
+              <div class="module-actions">
+                <button type="button" class="btn-start" id="runResult">结果评估</button>
+                <button type="button" class="btn-stop" id="resetDataPoison">重置</button>
+              </div>
+            </form>
+          </div>
+          <div class="panel-footer"></div>
+        </div>
+
+        <div class="panel line">
+          <h2>数据集预处理：原始 vs 处理后</h2>
+          <div class="chart" id="preprocessChart"></div>
+          <div class="panel-footer"></div>
+        </div>
+
+        <div class="panel pie">
+          <h2>异常检测与校正过程</h2>
+          <div class="chart" id="anomalyChart"></div>
+          <div class="panel-footer"></div>
+        </div>
+      </div>
+
+      <div class="column">
+        <div class="no">
+          <div class="no-hd">
+            <ul>
+              <li id="dataMetricClean">0.80</li>
+              <li id="dataMetricPoison">6.58</li>
+            </ul>
+          </div>
+          <div class="no-bd">
+            <ul>
+              <li>干净数据 MAPE(%)</li>
+              <li>投毒数据 MAPE(%)</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="data-center-stack">
+          <div class="panel data-wide-panel">
+            <h2>融合决策并修复</h2>
+            <div class="chart module-card-grid">
+              <div class="formula-card">
+                <h3>融合得分计算</h3>
+                <p class="formula">S<sub>f</sub>(t)=Σ w<sub>i</sub>(t)s<sub>i</sub>(t)</p>
+                <span>Z-Score / Isolation Forest / LSTM-AE 多检测器融合</span>
+              </div>
+              <div class="formula-card">
+                <h3>自适应权重</h3>
+                <p class="formula">w<sub>i</sub>(t)=exp(βp̂<sub>i</sub>)/Σexp(βp̂<sub>j</sub>)</p>
+                <span>根据历史表现动态调整检测器权重</span>
+              </div>
+              <div class="method-card">
+                <h3>修复方法</h3>
+                <p>历史替换：同小时/同周期均值或中位数</p>
+                <p>统计修复：本地窗口中位数 / IQR 修剪</p>
+                <p>模型插值：基于 XGBoost 或 LSTM 的预测插补</p>
+              </div>
+            </div>
+            <div class="panel-footer"></div>
+          </div>
+
+          <div class="panel data-wide-panel result-panel">
+            <h2>实验结果展示</h2>
+            <div class="chart result-summary">
+              <div class="result-text">
+                <p>关键技术：采用 LSTM 和 XGBoost 双模型进行预测，并对比清洁数据、被投毒数据和防御后数据的预测性能。</p>
+                <p>成果亮点：防御后的预测曲线与真实负荷高度吻合，MAPE 从受攻击时的 <b>6.58%</b> 降至 <b>1.00%</b>，接近干净数据预测水平。</p>
+              </div>
+              <table>
+                <thead><tr><th>预测场景</th><th>MAE</th><th>RMSE</th><th>MAPE</th></tr></thead>
+                <tbody>
+                  <tr><td>干净数据预测</td><td>0.0078</td><td>0.0098</td><td>0.80%</td></tr>
+                  <tr><td>投毒数据预测</td><td>0.0633</td><td>0.0791</td><td>6.58%</td></tr>
+                  <tr><td>防御后预测</td><td>0.0078</td><td>0.0098</td><td>1.00%</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="panel-footer"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="column">
+        <div class="panel bar2">
+          <h2>检测器性能对比</h2>
+          <div class="chart" id="detectorCompareChart"></div>
+          <div class="panel-footer"></div>
+        </div>
+        <div class="panel line2">
+          <h2>ROC 曲线与检测能力</h2>
+          <div class="chart" id="roc2Chart"></div>
+          <div class="panel-footer"></div>
+        </div>
+        <div class="panel pie2">
+          <h2>场景拓展：特征空间可视化</h2>
+          <div class="chart" id="tsneChart"></div>
+          <div class="panel-footer"></div>
+        </div>
+      </div>
+    </section>
+
+    <script src="js/flexible.js"></script>
+    <script src="js/echarts.min.js"></script>
+    <script src="js/jquery.js"></script>
+    <script src="js/data_poison.js"></script>
+    <script>
+      const currentPage = location.pathname.split('/').pop() || 'data_poison.html';
+      document.querySelectorAll('.header-nav-btn').forEach((btn) => {
+        const targetPage = btn.getAttribute('onclick')?.match(/'([^']+)'/)?.[1] || btn.dataset.page;
+        btn.classList.toggle('active', targetPage === currentPage);
+      });
+    </script>
+  </body>
+</html>

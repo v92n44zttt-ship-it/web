@@ -1,0 +1,17 @@
+.header-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+.react-login-error {
+  margin: -0.06rem 0 0.12rem;
+  color: #ffb4a2;
+  font-size: 0.14rem;
+  text-align: center;
+}
+
+#root {
+  min-height: 100vh;
+}

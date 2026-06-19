@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>模型投毒防御实验</title>
+    <link rel="stylesheet" href="css/index.css" />
+  </head>
+  <body>
+    <header>
+      <div class="header-nav header-nav-top-experiment">
+        <button type="button" class="header-nav-btn" data-page="index.html" onclick="location.href='index.html'">后门攻击</button>
+        <button type="button" class="header-nav-btn" data-page="model_poison.html" onclick="location.href='model_poison.html'">模型投毒</button>
+        <button type="button" class="header-nav-btn" data-page="data_poison.html" onclick="location.href='data_poison.html'">数据投毒</button>
+      </div>
+      <h1>模型投毒防御实验</h1>
+      <div class="showTime"></div>
+      <script>
+        var t = null;
+        t = setTimeout(time, 1000);
+        function time() {
+          clearTimeout(t);
+          var dt = new Date();
+          var y = dt.getFullYear();
+          var mt = dt.getMonth() + 1;
+          var day = dt.getDate();
+          var h = dt.getHours();
+          var m = dt.getMinutes();
+          var s = dt.getSeconds();
+          document.querySelector(".showTime").innerHTML =
+            "当前时间：" +
+            y +
+            "年" +
+            mt +
+            "月" +
+            day +
+            "-" +
+            h +
+            "时" +
+            m +
+            "分" +
+            s +
+            "秒";
+          t = setTimeout(time, 1000);
+        }
+      </script>
+    </header>
+
+    <section class="mainbox">
+      <div class="column">
+        <div class="panel bar">
+          <h2>模型投毒实验配置</h2>
+          <div class="chart experiment-config" data-experiment="true">
+            <form class="experiment-form" id="modelPoisonForm">
+              <div class="form-row two-cols">
+                <div class="field">
+                  <label>特征融合模型</label>
+                  <select name="model">
+                    <option value="transformer-xgb" selected>Transformer-XGBoost</option>
+                    <option value="lstm-xgb">LSTM-XGBoost</option>
+                    <option value="gcn-xgb">GCN-XGBoost</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>电力多源数据</label>
+                  <select name="dataset">
+                    <option value="load" selected>电力负荷+气象</option>
+                    <option value="topology">电网拓扑+量测</option>
+                    <option value="multi">负荷+拓扑+气象</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-row two-cols">
+                <div class="field">
+                  <label>检测轮次</label>
+                  <input type="number" name="epochs" value="30" min="5" max="100" />
+                </div>
+                <div class="field">
+                  <label>特征降维方式</label>
+                  <select name="reduction">
+                    <option value="transformer" selected>Transformer 自注意力</option>
+                    <option value="pca">PCA</option>
+                    <option value="gcn">GCN 空间聚合</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-row">
+                <label>投毒比例 <span class="poison-value" id="modelPoisonValue">10%</span></label>
+                <input
+                  id="modelPoisonRate"
+                  type="range"
+                  name="poison_rate"
+                  min="0"
+                  max="0.5"
+                  step="0.05"
+                  value="0.1"
+                />
+              </div>
+
+              <div class="form-row three-cols">
+                <div class="field field-large">
+                  <label>修复策略</label>
+                  <select name="repair_strategy">
+                    <option value="markov-iforest" selected>Markov+改进孤立森林</option>
+                    <option value="adv-retrain">抗篡改训练</option>
+                    <option value="physics-repair">物理约束参数修复</option>
+                  </select>
+                </div>
+                <div class="field field-btn">
+                  <button type="button" class="btn-start" id="modelPoisonStart">开始</button>
+                </div>
+                <div class="field field-btn">
+                  <button type="button" class="btn-stop" id="modelPoisonStop" disabled>结束</button>
+                </div>
+              </div>
+            </form>
+          </div>
+          <div class="panel-footer"></div>
+        </div>
+
+        <div class="panel line">
+          <h2>特征层：实际值 vs Transformer-XGBoost 预测值</h2>
+          <div class="chart" id="modelTrainChart"></div>
+          <div class="panel-footer"></div>
+        </div>
+
+        <div class="panel pie">
+          <h2>参数异常检测：检测率 & 异常得分</h2>
+          <div class="chart" id="modelDetectChart"></div>
+          <div class="panel-footer"></div>
+        </div>
+      </div>
+
+      <div class="column">
+        <div class="no">
+          <div class="no-hd">
+            <ul>
+              <li id="modelMetricAcc">0.00</li>
+              <li id="modelMetricMAPE">0.00</li>
+            </ul>
+          </div>
+          <div class="no-bd">
+            <ul>
+              <li>参数篡改识别率</li>
+              <li>MAPE(%)</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="map">
+          <div class="map1"></div>
+          <div class="map2"></div>
+          <div class="map3"></div>
+          <div class="chart" id="modelStateChart"></div>
+        </div>
+      </div>
+
+      <div class="column">
+        <div class="panel bar2">
+          <h2>多分支检测器性能对比</h2>
+          <div class="chart" id="detectorBarChart"></div>
+          <div class="panel-footer"></div>
+        </div>
+        <div class="panel line2">
+          <h2>抗篡改训练与参数修复流程</h2>
+          <div class="chart" id="rocChart"></div>
+          <div class="panel-footer"></div>
+        </div>
+        <div class="panel pie2">
+          <h2>实验结果：鲁棒性与误差抑制</h2>
+          <div class="chart" id="fprChart"></div>
+          <div class="panel-footer"></div>
+        </div>
+      </div>
+    </section>
+
+    <script src="js/flexible.js"></script>
+    <script src="js/echarts.min.js"></script>
+    <script src="js/jquery.js"></script>
+    <script src="js/model_poison.js"></script>
+    <script>
+      const currentPage = location.pathname.split('/').pop() || 'model_poison.html';
+      document.querySelectorAll('.header-nav-btn').forEach((btn) => {
+        const targetPage = btn.getAttribute('onclick')?.match(/'([^']+)'/)?.[1] || btn.dataset.page;
+        btn.classList.toggle('active', targetPage === currentPage);
+      });
+    </script>
+  </body>
+</html>
